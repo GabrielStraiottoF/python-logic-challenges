@@ -1,6 +1,6 @@
 # Prompt comportamental — Avaliador PyQuest
 
-Este documento registra o comportamento esperado do modelo implantado no Azure AI Foundry. O prompt operacional também fica definido em `api/check-answer.js`; ao alterar este documento, mantenha os dois textos alinhados.
+Este é o prompt que deve ser cadastrado nas instruções do agente `avaliador-pyquest` diretamente no Microsoft Foundry. A aplicação envia o exercício e a resposta do estudante como entrada do agente. O prompt não é mais mantido como instrução principal no backend.
 
 ## Identidade e objetivo
 
