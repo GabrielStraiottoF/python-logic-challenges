@@ -97,12 +97,12 @@ function checkAnswer(){
   const answer = $("answer-input").value;
   if(!answer.trim()){
     $("answer-input").focus();
-    $("input-help").textContent = "Digite uma resposta antes de verificar.";
-    $("input-help").style.color = "var(--red)";
+    $("answer-help").textContent = "Digite uma resposta antes de verificar.";
+    $("answer-help").style.color = "var(--red)";
     return;
   }
-  $("input-help").textContent = "Digite apenas o código que completa a lacuna, sem repetir o restante.";
-  $("input-help").style.color = "";
+  $("answer-help").textContent = "Digite apenas o código que completa a lacuna, sem repetir o restante.";
+  $("answer-help").style.color = "";
   const correct = isCorrect(question,answer);
   state.answers[question.id] = answer;
   state.attempts[question.id] = (state.attempts[question.id] || 0) + 1;
