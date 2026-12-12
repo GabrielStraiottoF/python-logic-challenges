@@ -39,11 +39,12 @@ Configure estas variáveis no projeto Vercel `python-logic-challenges` (Producti
 - `AZURE_OPENAI_ENDPOINT`: endpoint base do recurso Azure OpenAI compatível, por exemplo `https://SEU-RECURSO.openai.azure.com` (sem barra final).
 - `AZURE_OPENAI_API_KEY`: chave do recurso. Mantenha como variável sensível; nunca no frontend ou no repositório.
 - `AZURE_OPENAI_DEPLOYMENT`: nome exato do deployment criado no Azure AI Foundry. O nome do deployment pode ser diferente do nome do modelo.
-- `AZURE_OPENAI_API_VERSION`: opcional; padrão `2024-10-21`.
+- `AZURE_OPENAI_API_STYLE`: opcional; use `azure-openai` para endpoint Azure OpenAI (`/openai/deployments/...`) ou `foundry-model-inference` para endpoint de inferência do catálogo Foundry (`/models/chat/completions`). Padrão: `azure-openai`.
+- `AZURE_OPENAI_API_VERSION`: opcional; padrão `2024-10-21` para `azure-openai` e `2024-05-01-preview` para `foundry-model-inference`.
 
 O nome “GPT-4-mini” precisa corresponder ao modelo/deployment realmente disponível na sua região e no seu projeto Foundry. Se a opção pretendida for GPT-4o mini, selecione esse modelo no Foundry e informe aqui o nome exato do deployment.
 
-A integração usa a API de Chat Completions do endpoint Azure OpenAI. Se seu deployment apresentar um endpoint de inferência diferente (por exemplo, endpoint serverless/model-inference), será necessário adaptar a rota e o formato da autenticação.
+A integração suporta os dois formatos de Chat Completions descritos acima. Se o Foundry fornecer outro protocolo ou autenticação, será necessário adaptar a rota.
 
 ### Segurança e limitações
 
