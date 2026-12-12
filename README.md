@@ -23,17 +23,43 @@ python -m http.server 8000
 
 Acesse http://localhost:8000.
 
-## Segurança e escopo
+## Avaliação e integração com Azure AI Foundry
 
-As respostas são verificadas por comparação com alternativas previamente cadastradas. O conteúdo digitado pelo usuário **não é executado como Python** no navegador. Isso evita executar código arbitrário em uma aplicação de exercícios.
+A correção usa duas camadas:
 
-O progresso fica armazenado somente no navegador atual. Não existe conta, API ou banco de dados nesta versão.
+1. Validação local determinística para as respostas cadastradas.
+2. Quando a resposta não corresponde às alternativas, a API `/api/check-answer` consulta o modelo configurado no Azure AI Foundry para avaliar equivalência semântica e fornecer feedback pedagógico.
+
+O conteúdo enviado pelo estudante **não é executado como Python**. O modelo faz análise estática; não substitui um interpretador Python ou uma suíte de testes.
+
+### Variáveis de ambiente na Vercel
+
+Configure estas variáveis no projeto Vercel `python-logic-challenges` (Production e Preview, conforme necessário):
+
+- `AZURE_OPENAI_ENDPOINT`: endpoint base do recurso Azure OpenAI compatível, por exemplo `https://SEU-RECURSO.openai.azure.com` (sem barra final).
+- `AZURE_OPENAI_API_KEY`: chave do recurso. Mantenha como variável sensível; nunca no frontend ou no repositório.
+- `AZURE_OPENAI_DEPLOYMENT`: nome exato do deployment criado no Azure AI Foundry. O nome do deployment pode ser diferente do nome do modelo.
+- `AZURE_OPENAI_API_VERSION`: opcional; padrão `2024-10-21`.
+
+O nome “GPT-4-mini” precisa corresponder ao modelo/deployment realmente disponível na sua região e no seu projeto Foundry. Se a opção pretendida for GPT-4o mini, selecione esse modelo no Foundry e informe aqui o nome exato do deployment.
+
+A integração usa a API de Chat Completions do endpoint Azure OpenAI. Se seu deployment apresentar um endpoint de inferência diferente (por exemplo, endpoint serverless/model-inference), será necessário adaptar a rota e o formato da autenticação.
+
+### Segurança e limitações
+
+- As credenciais são lidas exclusivamente no backend da Vercel. Nunca use prefixo `NEXT_PUBLIC_` nem as coloque em `app.js`.
+- A API limita o tamanho das entradas e a quantidade de tokens de resposta, mas ainda precisa de proteção contra abuso/rate limiting antes de uso público amplo. Uma rota pública pode gerar consumo no recurso Azure.
+- Se o Azure estiver sem configuração ou indisponível, a aplicação informa que a avaliação por IA falhou e permite tentar novamente; não contabiliza a tentativa como errada.
+- A IA não executa código e pode cometer erros de julgamento. O prompt orientador está em `docs/PROMPT_COMPORTAMENTAL.md`.
+- O progresso fica armazenado somente no navegador atual. Não existe conta ou sincronização entre dispositivos.
 
 ## Estrutura
 
 - `index.html` — estrutura da interface.
 - `styles.css` — identidade visual e responsividade.
-- `app.js` — banco de questões, navegação, correção e progresso.
+- `app.js` — banco de questões, navegação, correção local e integração com a API.
+- `api/check-answer.js` — endpoint server-side que consulta o Azure AI Foundry.
+- `docs/PROMPT_COMPORTAMENTAL.md` — especificação comportamental do avaliador.
 
 ## Próximas evoluções possíveis
 
