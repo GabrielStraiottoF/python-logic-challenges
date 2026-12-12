@@ -53,7 +53,7 @@ A API usada pelo backend é `POST {FOUNDRY_RESOURCE_ENDPOINT}/openai/v1/chat/com
 
 ### Segurança e limitações
 
-- A chave é lida exclusivamente no backend da Vercel; nunca a coloque em `app.js), HTML ou CSS.
+- A chave é lida exclusivamente no backend da Vercel; nunca a coloque em `app.js`, HTML ou CSS.
 - Não comite `.env.local`, `.env` ou qualquer arquivo com credenciais.
 - A rota é pública e pode gerar consumo no modelo. Antes de uso público amplo, implemente rate limiting e controles contra abuso.
 - Se o Foundry estiver indisponível ou mal configurado, a API retorna erro e não deve contabilizar a resposta como errada.
