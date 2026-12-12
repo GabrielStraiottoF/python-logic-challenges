@@ -23,47 +23,41 @@ python -m http.server 8000
 
 Acesse http://localhost:8000.
 
-## Avaliação e integração com Microsoft Foundry Agent Service
+## Avaliação e integração com Microsoft Foundry Models
 
 A correção usa duas camadas:
 
-1. Validação local determinística para as respostas cadastradas.
-2. Quando a resposta não corresponde às alternativas, a API `/api/check-answer` consulta o agente gerenciado no Microsoft Foundry, chamado por padrão `avaliador-pyquest`.
+1. Validação local determinística para respostas cadastradas.
+2. Quando a resposta não corresponde às alternativas locais, a API `/api/check-answer` consulta diretamente um modelo implantado no Microsoft Foundry pela API OpenAI Chat Completions.
 
-O backend chama o protocolo OpenAI Responses do agente. O conteúdo enviado pelo estudante **não é executado como Python**; o agente faz análise estática e devolve uma avaliação estruturada.
+**Esta integração não usa Foundry Agent Service, Microsoft Entra ID, Tenant ID, Client ID ou Client Secret.** O prompt pedagógico é enviado pelo backend em cada chamada. A resposta do estudante é analisada estaticamente; o código não é executado.
 
-### Variáveis de ambiente na Vercel
+### Variáveis de ambiente
 
-Configure no projeto `python-logic-challenges`, em Production e Preview conforme necessário:
+O arquivo `.env.example` contém os nomes das variáveis, sem credenciais. Para executar localmente, copie-o para `.env.local` e preencha os valores. Não envie o arquivo preenchido ao GitHub.
 
-- `FOUNDRY_PROJECT_ENDPOINT`: endpoint do projeto, no formato `https://<recurso>.services.ai.azure.com/api/projects/<projeto>`.
-- `FOUNDRY_AGENT_NAME`: nome registrado do agente. Padrão: `avaliador-pyquest`.
-- `AZURE_TENANT_ID`: ID do tenant Microsoft Entra.
-- `AZURE_CLIENT_ID`: ID de um aplicativo (service principal) registrado no Microsoft Entra.
-- `AZURE_CLIENT_SECRET`: segredo desse aplicativo. Cadastre como variável sensível; nunca no frontend ou no repositório.
-- `FOUNDRY_ISOLATION_KEY`: opcional. Só configure se o endpoint do agente estiver configurado para isolamento por Header. Use um valor estável gerado por você. Não é autenticação.
+- `FOUNDRY_RESOURCE_ENDPOINT`: endpoint do recurso Foundry, por exemplo `https://<recurso>.services.ai.azure.com`. Não acrescente `/openai/v1`.
+- `FOUNDRY_API_KEY`: chave de API do recurso Foundry.
+- `FOUNDRY_MODEL_DEPLOYMENT`: nome exato da implantação do modelo, não necessariamente o nome comercial do modelo.
 
-### Permissões e configuração do agente
+Na Vercel, cadastre as mesmas três variáveis em Settings → Environment Variables e faça um novo deploy. Não é necessário cadastrar Tenant ID, Client ID ou Client Secret.
 
-1. No Microsoft Entra, crie ou use um aplicativo/service principal para o backend.
-2. Conceda a esse principal a função **Foundry Agent Consumer** (ou função RBAC equivalente com permissão de invocação) no escopo apropriado do projeto/agente.
-3. No Foundry, confirme que o agente se chama `avaliador-pyquest`, está ativo e expõe o protocolo **Responses**.
-4. Configure as instruções do agente com o conteúdo de `docs/PROMPT_COMPORTAMENTAL.md`.
-5. Cadastre os valores acima nas Environment Variables da Vercel e faça um novo deploy.
+### Como obter os valores
 
-**Importante sobre versões:** `agent_version` é útil para identificar/pinar uma versão de Prompt Agent no serviço/SDK. A chamada HTTP de produção usa o endpoint estável do agente; a versão servida é controlada pelo version selector configurado no Foundry. Se quiser estabilidade, fixe a versão ativa no portal. Hosted Agents usam a versão configurada no próprio endpoint e não exigem `agent_version`.
+1. Abra o projeto no portal Microsoft Foundry.
+2. Na página inicial do projeto, localize o endpoint e a chave de API do projeto/recurso. A documentação atual também permite obter o endpoint do recurso removendo `/api/projects/<projeto>` do endpoint do projeto.
+3. Em Models + endpoints, confirme que existe uma implantação de modelo concluída e copie o nome exato da implantação.
+4. Cadastre os três valores somente nas variáveis de ambiente da Vercel.
 
-**Importante sobre isolamento:** `isolation_key` não autentica o aplicativo nem substitui RBAC. O código só envia `x-ms-user-isolation-key` quando `FOUNDRY_ISOLATION_KEY` estiver definida. Se o endpoint estiver no modo Entra, o Foundry deriva o isolamento da identidade autenticada e ignora essa chave.
-
-A API obtém um token Microsoft Entra usando client credentials e o escopo `https://ai.azure.com/.default`. O Foundry Agent Service não aceita API Key nesse endpoint. Portanto, não configure `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` ou `AZURE_OPENAI_API_STYLE` para esta integração.
+A API usada pelo backend é `POST {FOUNDRY_RESOURCE_ENDPOINT}/openai/v1/chat/completions`, com a chave enviada no cabeçalho `api-key`. O campo `model` recebe o nome da implantação configurada.
 
 ### Segurança e limitações
 
-- Credenciais são lidas exclusivamente no backend da Vercel.
-- O segredo do aplicativo Microsoft Entra deve ter validade monitorada e ser rotacionado periodicamente.
-- A rota é pública e pode gerar consumo no agente/modelo. Antes de uso público amplo, implemente rate limiting e controles contra abuso.
-- Se o Foundry estiver indisponível ou mal configurado, a resposta não é contabilizada como errada; o estudante pode tentar novamente.
-- A IA pode errar. Não executamos o código submetido nem substituímos o julgamento por testes reais de execução.
+- A chave é lida exclusivamente no backend da Vercel; nunca a coloque em `app.js), HTML ou CSS.
+- Não comite `.env.local`, `.env` ou qualquer arquivo com credenciais.
+- A rota é pública e pode gerar consumo no modelo. Antes de uso público amplo, implemente rate limiting e controles contra abuso.
+- Se o Foundry estiver indisponível ou mal configurado, a API retorna erro e não deve contabilizar a resposta como errada.
+- A IA pode errar. O sistema não executa o código submetido nem substitui testes reais de execução.
 - O progresso fica armazenado somente no navegador atual; não há conta ou sincronização entre dispositivos.
 
 ## Estrutura
@@ -71,7 +65,7 @@ A API obtém um token Microsoft Entra usando client credentials e o escopo `http
 - `index.html` — estrutura da interface.
 - `styles.css` — identidade visual e responsividade.
 - `app.js` — banco de questões, navegação, correção local e integração com a API.
-- `api/check-answer.js` — endpoint server-side que consulta o Azure AI Foundry.
+- `api/check-answer.js` — endpoint server-side que consulta o modelo no Microsoft Foundry.
 - `docs/PROMPT_COMPORTAMENTAL.md` — especificação comportamental do avaliador.
 
 ## Próximas evoluções possíveis
