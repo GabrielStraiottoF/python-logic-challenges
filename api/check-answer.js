@@ -68,7 +68,7 @@ module.exports = async function handler(req,res){
   if(!["azure-openai","foundry-model-inference"].includes(apiStyle)){
     return sendJson(res,500,{error:"AZURE_OPENAI_API_STYLE deve ser azure-openai ou foundry-model-inference."});
   }
-  const baseUrl = endpoint.replace(/\\/+$/,"");
+  const baseUrl = endpoint.replace(/\/+$/,"");
   const url = apiStyle === "foundry-model-inference"
     ? baseUrl + "/models/chat/completions?api-version=" + encodeURIComponent(apiVersion)
     : baseUrl + "/openai/deployments/" + encodeURIComponent(deployment) + "/chat/completions?api-version=" + encodeURIComponent(apiVersion);
