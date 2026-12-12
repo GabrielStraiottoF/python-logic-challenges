@@ -32,7 +32,9 @@ module.exports = async function handler(req,res){
   const endpoint = process.env.AZURE_OPENAI_ENDPOINT;
   const apiKey = process.env.AZURE_OPENAI_API_KEY;
   const deployment = process.env.AZURE_OPENAI_DEPLOYMENT;
-  const apiVersion = process.env.AZURE_OPENAI_API_VERSION || "2024-10-21";
+  const apiStyle = process.env.AZURE_OPENAI_API_STYLE || "azure-openai";
+  const apiVersion = process.env.AZURE_OPENAI_API_VERSION ||
+    (apiStyle === "foundry-model-inference" ? "2024-05-01-preview" : "2024-10-21");
   if(!endpoint || !apiKey || !deployment){
     return sendJson(res,503,{error:"A integração com Azure AI Foundry ainda não foi configurada nas variáveis de ambiente da Vercel."});
   }
@@ -63,23 +65,29 @@ module.exports = async function handler(req,res){
     solution:String(question.solution || "").slice(0,300)
   };
 
-  const url = endpoint.replace(/\/+$/,"") + "/openai/deployments/" +
-    encodeURIComponent(deployment) + "/chat/completions?api-version=" +
-    encodeURIComponent(apiVersion);
+  if(!["azure-openai","foundry-model-inference"].includes(apiStyle)){
+    return sendJson(res,500,{error:"AZURE_OPENAI_API_STYLE deve ser azure-openai ou foundry-model-inference."});
+  }
+  const baseUrl = endpoint.replace(/\\/+$/,"");
+  const url = apiStyle === "foundry-model-inference"
+    ? baseUrl + "/models/chat/completions?api-version=" + encodeURIComponent(apiVersion)
+    : baseUrl + "/openai/deployments/" + encodeURIComponent(deployment) + "/chat/completions?api-version=" + encodeURIComponent(apiVersion);
+  const requestBody = {
+    messages:[
+      {role:"system",content:SYSTEM_PROMPT},
+      {role:"user",content:JSON.stringify({exercise:safeQuestion,studentAnswer:answer,completedCode:code})}
+    ],
+    temperature:0,
+    max_tokens:220,
+    response_format:{type:"json_object"}
+  };
+  if(apiStyle === "foundry-model-inference") requestBody.model = deployment;
 
   try {
     const azureResponse = await fetch(url,{
       method:"POST",
       headers:{"Content-Type":"application/json","api-key":apiKey},
-      body:JSON.stringify({
-        messages:[
-          {role:"system",content:SYSTEM_PROMPT},
-          {role:"user",content:JSON.stringify({exercise:safeQuestion,studentAnswer:answer,completedCode:code})}
-        ],
-        temperature:0,
-        max_tokens:220,
-        response_format:{type:"json_object"}
-      }),
+      body:JSON.stringify(requestBody),
       signal:AbortSignal.timeout(18000)
     });
 
