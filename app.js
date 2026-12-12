@@ -84,14 +84,27 @@ function render(){
   updateDashboard();
   document.querySelectorAll(".level-button").forEach(button => button.classList.toggle("active",button.dataset.level===activeLevel));
 }
-function showFeedback(correct,question){
+function showFeedback(correct,question,detail){
   $("feedback").className = "feedback " + (correct ? "correct" : "incorrect");
   $("feedback-icon").textContent = correct ? "✓" : "!";
   $("feedback-title").textContent = correct ? "Resposta correta" : "Resposta incorreta";
-  $("feedback-message").textContent = correct ? question.explanation : "Revise a lógica e tente novamente. " + question.explanation;
+  $("feedback-message").textContent = detail || (correct ? question.explanation : "Revise a lógica e tente novamente. " + question.explanation);
   $("solution-line").textContent = "RESPOSTA ESPERADA: " + question.solution;
 }
-function checkAnswer(){
+function finishAnswer(question,answer,correct,detail){
+  state.answers[question.id] = answer;
+  state.attempts[question.id] = (state.attempts[question.id] || 0) + 1;
+  if(correct) state.correct[question.id] = true;
+  saveState();
+  checked = true;
+  $("answer-input").disabled = true;
+  showFeedback(correct,question,detail);
+  $("check-button").classList.add("hidden");
+  $("next-button").classList.remove("hidden");
+  $("next-button").textContent = activeIndex === levelQuestions().length-1 ? "Concluir nível ✓" : "Próximo desafio →";
+  updateDashboard();
+}
+async function checkAnswer(){
   if(checked) return;
   const question = currentQuestion();
   const answer = $("answer-input").value;
@@ -103,18 +116,42 @@ function checkAnswer(){
   }
   $("answer-help").textContent = "Digite apenas o código que completa a lacuna, sem repetir o restante.";
   $("answer-help").style.color = "";
-  const correct = isCorrect(question,answer);
-  state.answers[question.id] = answer;
-  state.attempts[question.id] = (state.attempts[question.id] || 0) + 1;
-  if(correct) state.correct[question.id] = true;
-  saveState();
-  checked = true;
+  if(isCorrect(question,answer)){
+    finishAnswer(question,answer,true,question.explanation);
+    return;
+  }
+
+  const checkButton = $("check-button");
+  checkButton.disabled = true;
+  checkButton.textContent = "Avaliando com IA...";
   $("answer-input").disabled = true;
-  showFeedback(correct,question);
-  $("check-button").classList.add("hidden");
-  $("next-button").classList.remove("hidden");
-  $("next-button").textContent = activeIndex === levelQuestions().length-1 ? "Concluir nível ✓" : "Próximo desafio →";
-  updateDashboard();
+  $("answer-help").textContent = "A resposta não corresponde às alternativas cadastradas. O avaliador está analisando se ela também resolve o exercício.";
+  try {
+    const response = await fetch("/api/check-answer",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        question:{
+          id:question.id,level:question.level,topic:question.topic,title:question.title,
+          description:question.description,before:question.before,after:question.after,
+          explanation:question.explanation,solution:question.solution
+        },
+        answer,
+        code:[...question.before.slice(0,-1),question.before[question.before.length-1]+answer,...question.after].join("\n")
+      })
+    });
+    const result = await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(result.error || "O serviço de avaliação está indisponível.");
+    if(typeof result.correct !== "boolean") throw new Error("O avaliador retornou uma resposta inválida.");
+    finishAnswer(question,answer,result.correct,result.feedback || question.explanation);
+  } catch(error) {
+    console.error("Falha na avaliação por IA:",error);
+    $("answer-input").disabled = false;
+    checkButton.disabled = false;
+    checkButton.textContent = "Verificar resposta ↗";
+    $("answer-help").textContent = "A avaliação por IA não está disponível no momento. Sua resposta não foi contabilizada. Tente novamente mais tarde.";
+    $("answer-help").style.color = "var(--red)";
+  }
 }
 function updateDashboard(){
   const completed = Object.keys(state.correct).length;
