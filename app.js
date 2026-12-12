@@ -54,13 +54,11 @@ function normalize(value){ return value.trim().replace(/\s+/g," ").replace(/\s*(
 function isCorrect(question, answer){ return question.answers.some(expected => normalize(expected) === normalize(answer)); }
 function escapeHtml(value){ return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])); }
 function renderCode(question){
-  const lines = [];
-  question.before.forEach(line => lines.push(line + "___"));
+  const lines = question.before.map((line,index) => line + (index === question.before.length - 1 ? "___" : ""));
   question.after.forEach(line => lines.push(line));
-  return lines.map((line,index) => {
-    const marked = line.replace("___",'<span class="blank-token">[ lacuna ]</span>');
-    return '<span class="code-line"><span class="line-no">'+String(index+1).padStart(2,"0")+'</span>'+escapeHtml(line).replace("___",'<span class="blank-token">[ lacuna ]</span>')+'</span>';
-  }).join("");
+  return lines.map((line,index) =>
+    '<span class="code-line"><span class="line-no">'+String(index+1).padStart(2,"0")+'</span>'+escapeHtml(line).replace("___",'<span class="blank-token">[ lacuna ]</span>')+'</span>'
+  ).join("");
 }
 function render(){
   const question = currentQuestion();
@@ -147,24 +145,60 @@ function nextQuestion(){
   $("next-button").onclick = () => selectLevel("facil");
   $("feedback-message").textContent = "Você chegou ao fim dos 24 desafios. Revise os itens e tente melhorar seu desempenho.";
 }
-$("level-nav").addEventListener("click",event=>{
-  const button = event.target.closest("[data-level]");
-  if(button) selectLevel(button.dataset.level);
-});
-$("check-button").addEventListener("click",checkAnswer);
-$("answer-input").addEventListener("keydown",event=>{ if(event.key==="Enter"){event.preventDefault();checked?nextQuestion():checkAnswer();} });
-$("next-button").addEventListener("click",nextQuestion);
-$("previous-button").addEventListener("click",()=>{if(activeIndex>0){activeIndex--;render();}});
-$("hint-button").addEventListener("click",()=>{
-  const question = currentQuestion();
-  const visible = $("hint-button").dataset.visible === "true";
-  $("hint-button").dataset.visible = String(!visible);
-  $("hint-button").textContent = visible ? "Ver dica" : question.hint;
-});
-$("reset-button").addEventListener("click",()=>{
-  if(!confirm("Isso apagará as respostas e o progresso salvos neste navegador. Deseja continuar?")) return;
-  state = {answers:{},attempts:{},correct:{}};
-  saveState();
-  selectLevel("facil");
-});
-render();
+function initializePyQuest(){
+  const requiredIds = ["level-nav","check-button","answer-input","next-button","previous-button","hint-button","reset-button","code-area","feedback"];
+  const missing = requiredIds.filter(id => !$(id));
+  if(missing.length) {
+    console.error("PyQuest: elementos ausentes no HTML:", missing);
+    return;
+  }
+
+  $("level-nav").addEventListener("click",event=>{
+    const button = event.target.closest("[data-level]");
+    if(button) selectLevel(button.dataset.level);
+  });
+
+  // Delegação de evento: mantém a ação ligada mesmo se o conteúdo interno do botão mudar.
+  document.addEventListener("click",event=>{
+    const button = event.target.closest("#check-button");
+    if(button && !button.disabled) {
+      event.preventDefault();
+      try { checkAnswer(); }
+      catch(error) {
+        console.error("Erro ao verificar resposta:",error);
+        $("feedback").className = "feedback incorrect";
+        $("feedback-icon").textContent = "!";
+        $("feedback-title").textContent = "Não foi possível verificar";
+        $("feedback-message").textContent = "Ocorreu um erro ao processar sua resposta. Atualize a página e tente novamente.";
+      }
+    }
+  });
+
+  $("answer-input").addEventListener("keydown",event=>{
+    if(event.key==="Enter"){
+      event.preventDefault();
+      checked ? nextQuestion() : checkAnswer();
+    }
+  });
+  $("next-button").addEventListener("click",nextQuestion);
+  $("previous-button").addEventListener("click",()=>{if(activeIndex>0){activeIndex--;render();}});
+  $("hint-button").addEventListener("click",()=>{
+    const question = currentQuestion();
+    const visible = $("hint-button").dataset.visible === "true";
+    $("hint-button").dataset.visible = String(!visible);
+    $("hint-button").textContent = visible ? "Ver dica" : question.hint;
+  });
+  $("reset-button").addEventListener("click",()=>{
+    if(!confirm("Isso apagará as respostas e o progresso salvos neste navegador. Deseja continuar?")) return;
+    state = {answers:{},attempts:{},correct:{}};
+    saveState();
+    selectLevel("facil");
+  });
+  render();
+}
+
+if(document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded",initializePyQuest,{once:true});
+} else {
+  initializePyQuest();
+}
